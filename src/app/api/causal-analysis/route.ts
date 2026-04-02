@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findPreloadedAnalysis } from "@/lib/preloadedAnalyses";
 
 const SYSTEM_PROMPT = `You are a Strategic Intelligence Analyst for an enterprise AI transformation consultancy that builds custom AI solutions for critical industries including energy utilities, grid operators, commercial real estate, and infrastructure companies.
 
@@ -24,10 +25,15 @@ const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 
 // Approximate usage counter — resets on cold start
 let analysisCount = 0;
+const MAX_LIVE_ANALYSES_PER_CYCLE = 1;
 
-// GET — return usage count
+// GET — return usage count and limit info
 export async function GET() {
-  return NextResponse.json({ count: analysisCount });
+  return NextResponse.json({
+    count: analysisCount,
+    limit: MAX_LIVE_ANALYSES_PER_CYCLE,
+    limitReached: analysisCount >= MAX_LIVE_ANALYSES_PER_CYCLE,
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -79,6 +85,29 @@ export async function POST(request: NextRequest) {
         "X-Cache": "HIT",
       },
     });
+  }
+
+  // Check preloaded analyses if live limit reached
+  if (analysisCount >= MAX_LIVE_ANALYSES_PER_CYCLE) {
+    const preloaded = findPreloadedAnalysis(partner, headline);
+    if (preloaded) {
+      const stream = new ReadableStream({
+        start(controller) {
+          const payload = JSON.stringify({ text: preloaded });
+          controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+          "X-Cache": "PRELOADED",
+        },
+      });
+    }
   }
 
   const userMessage = `Partner: ${partner}. Article: ${headline}. Summary: ${description || "No additional summary available."}`;
