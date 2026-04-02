@@ -3,8 +3,6 @@
 import { useState, useCallback } from "react";
 import { NewsCard } from "./NewsCard";
 import { SkeletonCard } from "./SkeletonCard";
-import { PRELOADED_ANALYSES } from "@/lib/preloadedAnalyses";
-
 export type PartnerName = "NVIDIA" | "Google" | "Anthropic";
 
 interface Article {
@@ -27,8 +25,6 @@ export function PartnerColumn({ partner }: { partner: Partner }) {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const preloaded = PRELOADED_ANALYSES.find(p => p.partner === partner.name);
 
   const fetchNews = useCallback(async () => {
     setLoading(true);
@@ -53,12 +49,6 @@ export function PartnerColumn({ partner }: { partner: Partner }) {
     nvidia: "border-partner-nvidia",
     google: "border-partner-google",
     anthropic: "border-partner-anthropic",
-  };
-
-  const borderColorMap: Record<string, string> = {
-    nvidia: "border-partner-nvidia/30",
-    google: "border-partner-google/30",
-    anthropic: "border-partner-anthropic/30",
   };
 
   const textColorMap: Record<string, string> = {
@@ -130,50 +120,6 @@ export function PartnerColumn({ partner }: { partner: Partner }) {
         </p>
       </div>
 
-      {/* Preloaded Analysis — always visible on page load */}
-      {preloaded && (
-        <div className="px-4 pt-4">
-          <div className={`rounded-lg border ${borderColorMap[partner.accent]} bg-navy-900/80 p-4`}>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-base">⚡</span>
-              <h4 className="text-sm font-bold text-white">Causal Link Analysis</h4>
-              <div
-                className="ml-auto h-1.5 w-1.5 rounded-full bg-green-500"
-              />
-            </div>
-            <div style={{
-              fontSize: '11px',
-              fontFamily: 'IBM Plex Mono, monospace',
-              color: '#4A4846',
-              marginBottom: '12px',
-              opacity: 0.8,
-            }}>
-              sample analysis · live analysis available on request
-            </div>
-            <div className="prose prose-sm prose-invert max-w-none">
-              {preloaded.analysis.split("\n\n").map((paragraph, i) => (
-                <p
-                  key={i}
-                  className="text-sm text-[#C0B8AE] leading-relaxed mb-3 last:mb-0"
-                >
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-navy-700/50 flex items-center justify-between">
-              <span className="text-[10px] text-[#4A4846]">
-                Strategic Intelligence · Sample
-              </span>
-              <span
-                className="text-[10px] font-medium"
-                style={{ color: partner.color }}
-              >
-                {partner.name}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Articles / Pre-load State */}
       <div className="p-4 space-y-3">
