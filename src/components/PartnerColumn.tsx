@@ -20,22 +20,56 @@ interface Partner {
   description: string;
 }
 
+function formatUpdatedAt(iso: string): string {
+  try {
+    const date = new Date(iso);
+    const now = new Date();
+    const sameDay =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+    const time = date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "America/Chicago",
+      timeZoneName: "short",
+    });
+    if (sameDay) return `Updated today at ${time}`;
+    const dateLabel = date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "America/Chicago",
+    });
+    return `Updated ${dateLabel} at ${time}`;
+  } catch {
+    return "Updated recently";
+  }
+}
+
 export function PartnerColumn({ partner }: { partner: Partner }) {
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   const fetchNews = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/news?partner=${encodeURIComponent(partner.name)}`
-      );
+      const slug = partner.name.toLowerCase();
+      const res = await fetch(`/api/intelligence/${slug}`);
+      if (res.status === 503) {
+        setArticles([]);
+        setUpdatedAt(null);
+        setError("Today's intelligence is still loading. Check back shortly.");
+        setLoaded(true);
+        return;
+      }
       if (!res.ok) throw new Error("Failed to fetch");
-      const data = await res.json();
-      setArticles(data.articles || []);
+      const payload = await res.json();
+      setArticles(payload?.data?.articles || []);
+      setUpdatedAt(payload?.updated_at ?? null);
       setLoaded(true);
     } catch {
       setError("Using cached intelligence data");
@@ -209,15 +243,22 @@ export function PartnerColumn({ partner }: { partner: Partner }) {
         ) : error && articles.length === 0 ? (
           <p className="text-xs text-[#4A4846] text-center py-4">{error}</p>
         ) : (
-          articles.map((article, i) => (
-            <NewsCard
-              key={i}
-              article={article}
-              partner={partner.name}
-              accentColor={partner.color}
-              accent={partner.accent}
-            />
-          ))
+          <>
+            {articles.map((article, i) => (
+              <NewsCard
+                key={i}
+                article={article}
+                partner={partner.name}
+                accentColor={partner.color}
+                accent={partner.accent}
+              />
+            ))}
+            {updatedAt && (
+              <p className="text-[10px] text-[#4A4846] text-center pt-2">
+                {formatUpdatedAt(updatedAt)}
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>
